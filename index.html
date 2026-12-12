@@ -167,7 +167,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <div class="cr">Criado por <b>Alexandre Alves</b></div>
 
 <script>
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwD9MwIEk3pafqhJxy0h1wPa_LPNzwMm-ZiR_DkL3LJb39FXtyRB12Q3mZMY85td641TA/exec";
+const SCRIPT_URL = "COLE_AQUI_A_URL_DO_APPS_SCRIPT";
+const STORAGE_KEY = "maq13_v2";
+const CATALOG_KEY = "maq13_catalogo_cache";
 
 var N = 13, cur = 0, data = [], turno = "Turno Manhã", catalogoMap = {}, toastTimer;
 
@@ -179,7 +181,7 @@ function nm(i) {
 }
 function load() {
   try {
-    var s = localStorage.getItem("maq13_v2");
+    var s = localStorage.getItem(STORAGE_KEY);
     if (s) {
       var parsed = JSON.parse(s);
       if (parsed && Array.isArray(parsed.data) && parsed.data.length === N) {
@@ -194,7 +196,34 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem("maq13_v2", JSON.stringify({ turno: turno, data: data }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ turno: turno, data: data }));
+  } catch (e) {}
+}
+function renderCatalogoDatalist() {
+  var dl = $("dl_moldes");
+  var opts = "";
+  Object.keys(catalogoMap).sort().forEach(function(molde) {
+    if (molde) {
+      opts += '<option value="' + esc(molde) + '"></option>';
+    }
+  });
+  dl.innerHTML = opts;
+}
+function loadCatalogoCache() {
+  try {
+    var raw = localStorage.getItem(CATALOG_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        catalogoMap = parsed;
+        renderCatalogoDatalist();
+      }
+    }
+  } catch (e) {}
+}
+function saveCatalogoCache() {
+  try {
+    localStorage.setItem(CATALOG_KEY, JSON.stringify(catalogoMap));
   } catch (e) {}
 }
 function cavFinal(m) {
@@ -338,16 +367,15 @@ function carregarBancoMoldes() {
     .then(function(res) { return res.json(); })
     .then(function(res) {
       if (res.status === "sucesso" && Array.isArray(res.catalogo)) {
-        var dl = $("dl_moldes");
-        var opts = "";
-        catalogoMap = {};
+        var novoMapa = Object.assign({}, catalogoMap);
         res.catalogo.forEach(function(item) {
           if (item.molde) {
-            catalogoMap[item.molde] = item.padrao || "";
-            opts += '<option value="' + esc(item.molde) + '"></option>';
+            novoMapa[item.molde] = item.padrao || novoMapa[item.molde] || "";
           }
         });
-        dl.innerHTML = opts;
+        catalogoMap = novoMapa;
+        saveCatalogoCache();
+        renderCatalogoDatalist();
       }
     })
     .catch(function() {});
@@ -390,22 +418,13 @@ $("bPr").onclick = function() { tab(true); };
 
 function salvarNoSheets(btnOrigem, msgOrigem) {
   save();
-  if (!SCRIPT_URL || SCRIPT_URL.includes("COLE_AQUI")) {
-    alert("Configure a URL do Google Apps Script no código HTML primeiro.");
-    return;
-  }
-  var textoOriginal = btnOrigem.textContent;
-  btnOrigem.disabled = true;
-  btnOrigem.textContent = "⏳ Salvando...";
-  if (msgOrigem) msgOrigem.textContent = "Salvando localmente e enviando para o Google Sheets...";
-
   var payload = {
     dataRef: getDataTurnoRef(),
     maquinas: data.map(function(m, i) {
       var mTrim = (m.molde || "").trim();
       var pTrim = (m.padrao || "").trim();
-      if (mTrim && pTrim) {
-        catalogoMap[mTrim] = pTrim;
+      if (mTrim) {
+        catalogoMap[mTrim] = pTrim || catalogoMap[mTrim] || "";
       }
       return {
         nome: nm(i),
@@ -418,6 +437,18 @@ function salvarNoSheets(btnOrigem, msgOrigem) {
       };
     })
   };
+  saveCatalogoCache();
+  renderCatalogoDatalist();
+
+  if (!SCRIPT_URL || SCRIPT_URL.includes("COLE_AQUI")) {
+    showTopToast("✅ Salvo localmente", false);
+    return;
+  }
+
+  var textoOriginal = btnOrigem.textContent;
+  btnOrigem.disabled = true;
+  btnOrigem.textContent = "⏳ Salvando...";
+  if (msgOrigem) msgOrigem.textContent = "Salvando localmente e enviando para o Google Sheets...";
 
   fetch(SCRIPT_URL, {
     method: "POST",
@@ -442,11 +473,11 @@ function salvarNoSheets(btnOrigem, msgOrigem) {
     }
   })
   .catch(function(err) {
-    alert("Erro ao salvar na planilha: " + err.message + " (Dados mantidos no aparelho).");
     btnOrigem.disabled = false;
     btnOrigem.textContent = textoOriginal;
-    if (msgOrigem) msgOrigem.textContent = "Salvo apenas no aparelho. Falha ao enviar para a planilha.";
-    showTopToast("⚠️ Erro ao salvar", true);
+    if (msgOrigem) msgOrigem.textContent = "Salvo no aparelho; sincronização pendente.";
+    $("edStatusMsg").textContent = "Salvo no aparelho; sincronização pendente.";
+    showTopToast("⚠️ Salvo local (offline)", true);
   });
 }
 
@@ -526,6 +557,7 @@ setInterval(hoje, 60000);
 document.addEventListener("visibilitychange", hoje);
 initMaqSelect();
 load();
+loadCatalogoCache();
 show();
 carregarBancoMoldes();
 </script>
