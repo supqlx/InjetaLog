@@ -12,21 +12,36 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 :root[data-theme="dark"]{--bg:#0b0f2a;--bg2:#1a1145;--card:#151a3d;--tx:#eef2ff;--mut:#a5b4fc;--bd:#2e3470;--ac:#818cf8;--ac2:#a78bfa}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin:0 auto;padding:10px}
-h1{font-size:18px;margin:4px 0 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px}
+body{margin:0;background:linear-gradient(160deg,var(--bg),var(--bg2)) fixed;min-height:100vh;color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:680px;margin:0 auto;padding:10px}
+h1{font-size:18px;margin:4px 0 8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px}
+.h-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dh{font-size:12px;font-weight:600;color:var(--mut)}
-.turno-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+.top-toast{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,.16);color:#059669;border:1px solid rgba(16,185,129,.35)}
+.top-toast.err{background:rgba(244,63,94,.16);color:#e11d48;border-color:rgba(244,63,94,.35)}
+@media (prefers-color-scheme:dark){
+  .top-toast{color:#34d399}
+  .top-toast.err{color:#fb7185}
+}
+.turno-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:13px}
 .turno-bar label{margin:0;font-weight:600;color:var(--tx)}
 select,input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
 .turno-bar select{width:auto;min-width:165px;padding:7px 10px;font-size:14px;font-weight:600}
-.top{display:flex;gap:8px;margin-bottom:10px}
+.top{display:flex;gap:8px;margin-bottom:8px}
 .top button{flex:1}
 button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:10px;font-weight:600;cursor:pointer;transition:opacity .2s}
 button:disabled{opacity:.6;cursor:not-allowed}
 button.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:var(--act);border-color:transparent;box-shadow:0 3px 10px rgba(99,102,241,.35)}
-.chips{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:10px}
-.chips button{padding:9px 0;font-size:14px;position:relative}
-.chips button.filled::after{content:"";position:absolute;top:3px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
+/* 1 a 13 em uma única linha compacta */
+.chips{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.chips button{padding:7px 0;font-size:12.5px;border-radius:8px;position:relative;min-width:0}
+.chips button.filled::after{content:"";position:absolute;top:2px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--ok)}
+@media (max-width:520px){
+  .chips{gap:2.5px}
+  .chips button{padding:7px 0;font-size:11px;border-radius:6px}
+  .chips button.filled::after{top:2px;right:2px;width:4px;height:4px}
+}
+
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;box-shadow:0 4px 16px rgba(99,102,241,.12)}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .card-head h2{margin:0;font-size:20px}
@@ -65,7 +80,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 
 @media print {
   body { background: #fff !important; color: #000 !important; max-width: 100%; padding: 0; }
-  .top, .turno-bar, #vEd, .actions, .hint, .cr { display: none !important; }
+  .top, .turno-bar, .top-toast, #vEd, .actions, .hint, .cr { display: none !important; }
   #vPr { display: block !important; }
   .pg { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .pm { border: 1px solid #999; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
@@ -75,7 +90,13 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 </style>
 </head>
 <body>
-<h1><span>📋 Registro de Máquinas</span><span class="dh" id="dh"></span></h1>
+<h1>
+  <span>📋 Registro de Máquinas</span>
+  <span class="h-right">
+    <span class="top-toast hide" id="topToast"></span>
+    <span class="dh" id="dh"></span>
+  </span>
+</h1>
 
 <div class="turno-bar">
   <label for="f_turno">🕒 Turno:</label>
@@ -148,7 +169,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwD9MwIEk3pafqhJxy0h1wPa_LPNzwMm-ZiR_DkL3LJb39FXtyRB12Q3mZMY85td641TA/exec";
 
-var N = 13, cur = 0, data = [], turno = "Turno Manhã", catalogoMap = {};
+var N = 13, cur = 0, data = [], turno = "Turno Manhã", catalogoMap = {}, toastTimer;
 
 function blank() {
   return { molde: "", cav: "", cavMenosAtivo: false, cavMenosTexto: "", padrao: "", atual: "", ocorr: "", ref: "" };
@@ -188,6 +209,17 @@ function esc(t) {
   return String(t).replace(/[&<>]/g, function(c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c];
   });
+}
+
+function showTopToast(texto, isError) {
+  var el = $("topToast");
+  clearTimeout(toastTimer);
+  el.textContent = texto;
+  el.classList.toggle("err", !!isError);
+  el.classList.remove("hide");
+  toastTimer = setTimeout(function() {
+    el.classList.add("hide");
+  }, 4000);
 }
 
 function initMaqSelect() {
@@ -399,6 +431,7 @@ function salvarNoSheets(btnOrigem, msgOrigem) {
       if (msgOrigem) msgOrigem.textContent = info;
       $("edStatusMsg").textContent = info;
       $("statusMsg").textContent = info;
+      showTopToast("✅ Salvo com sucesso (" + res.gravados + ")", false);
       carregarBancoMoldes();
       setTimeout(function() {
         btnOrigem.disabled = false;
@@ -413,6 +446,7 @@ function salvarNoSheets(btnOrigem, msgOrigem) {
     btnOrigem.disabled = false;
     btnOrigem.textContent = textoOriginal;
     if (msgOrigem) msgOrigem.textContent = "Salvo apenas no aparelho. Falha ao enviar para a planilha.";
+    showTopToast("⚠️ Erro ao salvar", true);
   });
 }
 
