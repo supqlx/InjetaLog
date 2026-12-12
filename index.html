@@ -42,6 +42,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .yn button.sim.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .yn button.nao.on{background:var(--no);border-color:var(--no);color:#fff}
 .nav{display:flex;gap:8px;margin-top:14px}.nav button{flex:1}
+.btn-save-all{width:100%;margin-top:10px;background:var(--ok);color:#fff;border:none;font-size:15px;padding:12px}
+.ed-msg{font-size:12px;color:var(--mut);text-align:center;margin-top:8px;min-height:16px}
 .actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .btn-save{background:var(--ac);color:#fff;border:none}
 .btn-wa{background:var(--wa);color:#fff;border:none}
@@ -123,6 +125,8 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <div class="yn"><button type="button" class="sim" id="ySim">Sim</button><button type="button" class="nao" id="yNao">Não</button></div>
 
     <div class="nav"><button type="button" id="bPrev">◀ Anterior</button><button type="button" id="bNext">Próxima ▶</button></div>
+    <button type="button" id="bSaveAll" class="btn-save-all">💾 Salvar tudo (Planilha)</button>
+    <div class="ed-msg" id="edStatusMsg"></div>
   </div>
   <div class="foot"><button type="button" id="bClr">🗑️ Limpar tudo</button></div>
 </div>
@@ -352,16 +356,16 @@ function tab(p) {
 $("bEd").onclick = function() { tab(false); };
 $("bPr").onclick = function() { tab(true); };
 
-$("bSheets").onclick = function() {
+function salvarNoSheets(btnOrigem, msgOrigem) {
+  save();
   if (!SCRIPT_URL || SCRIPT_URL.includes("COLE_AQUI")) {
     alert("Configure a URL do Google Apps Script no código HTML primeiro.");
     return;
   }
-  var btn = this;
-  var msg = $("statusMsg");
-  btn.disabled = true;
-  btn.textContent = "⏳ Salvando na planilha...";
-  msg.textContent = "Enviando dados para o Google Sheets...";
+  var textoOriginal = btnOrigem.textContent;
+  btnOrigem.disabled = true;
+  btnOrigem.textContent = "⏳ Salvando...";
+  if (msgOrigem) msgOrigem.textContent = "Salvando localmente e enviando para o Google Sheets...";
 
   var payload = {
     dataRef: getDataTurnoRef(),
@@ -390,23 +394,34 @@ $("bSheets").onclick = function() {
   .then(function(res) { return res.json(); })
   .then(function(res) {
     if (res.status === "sucesso") {
-      btn.textContent = "✅ Salvo no Google Sheets!";
-      msg.textContent = res.gravados + " máquina(s) registrada(s) em " + turno + ".";
+      btnOrigem.textContent = "✅ Tudo salvo!";
+      var info = res.gravados + " máquina(s) salva(s) em " + turno + ".";
+      if (msgOrigem) msgOrigem.textContent = info;
+      $("edStatusMsg").textContent = info;
+      $("statusMsg").textContent = info;
       carregarBancoMoldes();
       setTimeout(function() {
-        btn.disabled = false;
-        btn.textContent = "☁️ Salvar no Google Sheets";
+        btnOrigem.disabled = false;
+        btnOrigem.textContent = textoOriginal;
       }, 3000);
     } else {
       throw new Error(res.mensagem);
     }
   })
   .catch(function(err) {
-    alert("Erro ao salvar: " + err.message);
-    btn.disabled = false;
-    btn.textContent = "☁️ Salvar no Google Sheets";
-    msg.textContent = "Falha no envio. Verifique sua conexão.";
+    alert("Erro ao salvar na planilha: " + err.message + " (Dados mantidos no aparelho).");
+    btnOrigem.disabled = false;
+    btnOrigem.textContent = textoOriginal;
+    if (msgOrigem) msgOrigem.textContent = "Salvo apenas no aparelho. Falha ao enviar para a planilha.";
   });
+}
+
+$("bSaveAll").onclick = function() {
+  salvarNoSheets(this, $("edStatusMsg"));
+};
+
+$("bSheets").onclick = function() {
+  salvarNoSheets(this, $("statusMsg"));
 };
 
 $("bWa").onclick = function() {
