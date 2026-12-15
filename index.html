@@ -5,6 +5,12 @@
 <title>Registro de Máquinas</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="InjetaLog">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Ctext x='50' y='66' font-size='52' text-anchor='middle' fill='white'%3E%F0%9F%93%8B%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#eef2ff;--bg2:#e0e7ff;--card:#fff;--tx:#1e1b4b;--mut:#6366a0;--bd:#c7d2fe;--ac:#6366f1;--ac2:#8b5cf6;--act:#fff;--ok:#10b981;--no:#f43f5e;--wa:#25D366;--warn:#f59e0b;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -22,6 +28,16 @@ h1{font-size:18px;margin:4px 0 8px;display:flex;flex-wrap:wrap;justify-content:s
   .top-toast{color:#34d399}
   .top-toast.err{color:#fb7185}
 }
+
+/* Mensagem / Banner de Instalação */
+.install-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--ac);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:0 4px 14px rgba(99,102,241,.16)}
+.install-copy{font-size:12.5px;line-height:1.35}
+.install-copy strong{display:block;font-size:13.5px;margin-bottom:2px}
+.install-copy span{color:var(--mut)}
+.install-actions{display:flex;gap:6px;flex-shrink:0}
+.btn-inst-ok{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border:none;padding:8px 12px;font-size:12.5px;border-radius:8px}
+.btn-inst-no{background:transparent;color:var(--mut);border:1px solid var(--bd);padding:8px 10px;font-size:12px;border-radius:8px}
+
 .turno-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:13px}
 .turno-bar label{margin:0;font-weight:600;color:var(--tx)}
 select,input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
@@ -80,7 +96,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 
 @media print {
   body { background: #fff !important; color: #000 !important; max-width: 100%; padding: 0; }
-  .top, .turno-bar, .top-toast, #vEd, .actions, .hint, .cr { display: none !important; }
+  .top, .turno-bar, .top-toast, .install-banner, #vEd, .actions, .hint, .cr { display: none !important; }
   #vPr { display: block !important; }
   .pg { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .pm { border: 1px solid #999; background: #fff !important; color: #000 !important; page-break-inside: avoid; }
@@ -97,6 +113,17 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <span class="dh" id="dh"></span>
   </span>
 </h1>
+
+<div class="install-banner hide" id="installBanner" role="region" aria-label="Instalar aplicativo">
+  <div class="install-copy">
+    <strong>📲 Instalar Registro de Máquinas</strong>
+    <span id="installText">Adicione ao ecrã inicial para acesso rápido e offline.</span>
+  </div>
+  <div class="install-actions">
+    <button type="button" class="btn-inst-ok" id="bInstallBanner">Instalar</button>
+    <button type="button" class="btn-inst-no" id="bDismissInstall">Agora não</button>
+  </div>
+</div>
 
 <div class="turno-bar">
   <label for="f_turno">🕒 Turno:</label>
@@ -171,7 +198,7 @@ const SCRIPT_URL = "COLE_AQUI_A_URL_DO_APPS_SCRIPT";
 const STORAGE_KEY = "maq13_v2";
 const CATALOG_KEY = "maq13_catalogo_cache";
 
-var N = 13, cur = 0, data = [], turno = "Turno Manhã", catalogoMap = {}, toastTimer;
+var N = 13, cur = 0, data = [], turno = "Turno Manhã", catalogoMap = {}, toastTimer, deferredPrompt = null;
 
 function blank() {
   return { molde: "", cav: "", cavMenosAtivo: false, cavMenosTexto: "", padrao: "", atual: "", ocorr: "", ref: "" };
@@ -552,9 +579,64 @@ function hoje() {
   $("dh").textContent = dia + "/" + mes + "/" + ano + " - " + sem;
 }
 
+// Service Worker e Mensagem de Instalação PWA
+function isStandalone() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function initInstallPrompt() {
+  if (isStandalone()) {
+    $("installBanner").classList.add("hide");
+    return;
+  }
+
+  var isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  if (isIos) {
+    $("installText").textContent = "No Safari, toque em Partilhar e depois em 'Adicionar ao Ecrã Principal'.";
+    $("bInstallBanner").classList.add("hide");
+    $("installBanner").classList.remove("hide");
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function() {
+    navigator.serviceWorker.register("./sw.js").catch(function() {});
+  });
+}
+
+window.addEventListener("beforeinstallprompt", function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!isStandalone()) {
+    $("bInstallBanner").classList.remove("hide");
+    $("installBanner").classList.remove("hide");
+  }
+});
+
+$("bInstallBanner").onclick = function() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(choice) {
+    if (choice.outcome === "accepted") {
+      $("installBanner").classList.add("hide");
+    }
+    deferredPrompt = null;
+  });
+};
+
+$("bDismissInstall").onclick = function() {
+  $("installBanner").classList.add("hide");
+};
+
+window.addEventListener("appinstalled", function() {
+  $("installBanner").classList.add("hide");
+  showTopToast("✅ App instalado!", false);
+});
+
 hoje();
 setInterval(hoje, 60000);
 document.addEventListener("visibilitychange", hoje);
+initInstallPrompt();
 initMaqSelect();
 load();
 loadCatalogoCache();
