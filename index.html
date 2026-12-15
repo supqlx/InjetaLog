@@ -173,7 +173,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
     <div class="yn"><button type="button" class="sim" id="ySim">Sim</button><button type="button" class="nao" id="yNao">Não</button></div>
 
     <div class="nav"><button type="button" id="bPrev">◀ Anterior</button><button type="button" id="bNext">Próxima ▶</button></div>
-    <button type="button" id="bSaveAll" class="btn-save-all">💾 Salvar tudo (Planilha)</button>
+    <button type="button" id="bSaveAll" class="btn-save-all">💾📲 Salvar e Enviar por WhatsApp</button>
     <div class="ed-msg" id="edStatusMsg"></div>
   </div>
   <div class="foot"><button type="button" id="bClr">🗑️ Limpar tudo</button></div>
@@ -443,80 +443,7 @@ function tab(p) {
 $("bEd").onclick = function() { tab(false); };
 $("bPr").onclick = function() { tab(true); };
 
-function salvarNoSheets(btnOrigem, msgOrigem) {
-  save();
-  var payload = {
-    dataRef: getDataTurnoRef(),
-    maquinas: data.map(function(m, i) {
-      var mTrim = (m.molde || "").trim();
-      var pTrim = (m.padrao || "").trim();
-      if (mTrim) {
-        catalogoMap[mTrim] = pTrim || catalogoMap[mTrim] || "";
-      }
-      return {
-        nome: nm(i),
-        molde: m.molde,
-        cav: cavFinal(m),
-        padrao: m.padrao,
-        atual: m.atual,
-        ocorr: m.ocorr,
-        ref: m.ref
-      };
-    })
-  };
-  saveCatalogoCache();
-  renderCatalogoDatalist();
-
-  if (!SCRIPT_URL || SCRIPT_URL.includes("COLE_AQUI")) {
-    showTopToast("✅ Salvo localmente", false);
-    return;
-  }
-
-  var textoOriginal = btnOrigem.textContent;
-  btnOrigem.disabled = true;
-  btnOrigem.textContent = "⏳ Salvando...";
-  if (msgOrigem) msgOrigem.textContent = "Salvando localmente e enviando para o Google Sheets...";
-
-  fetch(SCRIPT_URL, {
-    method: "POST",
-    body: JSON.stringify(payload)
-  })
-  .then(function(res) { return res.json(); })
-  .then(function(res) {
-    if (res.status === "sucesso") {
-      btnOrigem.textContent = "✅ Tudo salvo!";
-      var info = res.gravados + " máquina(s) salva(s) em " + turno + ".";
-      if (msgOrigem) msgOrigem.textContent = info;
-      $("edStatusMsg").textContent = info;
-      $("statusMsg").textContent = info;
-      showTopToast("✅ Salvo com sucesso (" + res.gravados + ")", false);
-      carregarBancoMoldes();
-      setTimeout(function() {
-        btnOrigem.disabled = false;
-        btnOrigem.textContent = textoOriginal;
-      }, 3000);
-    } else {
-      throw new Error(res.mensagem);
-    }
-  })
-  .catch(function(err) {
-    btnOrigem.disabled = false;
-    btnOrigem.textContent = textoOriginal;
-    if (msgOrigem) msgOrigem.textContent = "Salvo no aparelho; sincronização pendente.";
-    $("edStatusMsg").textContent = "Salvo no aparelho; sincronização pendente.";
-    showTopToast("⚠️ Salvo local (offline)", true);
-  });
-}
-
-$("bSaveAll").onclick = function() {
-  salvarNoSheets(this, $("edStatusMsg"));
-};
-
-$("bSheets").onclick = function() {
-  salvarNoSheets(this, $("statusMsg"));
-};
-
-$("bWa").onclick = function() {
+function gerarTextoWhatsApp() {
   var d = new Date();
   var header = "*📋 REGISTRO DE MÁQUINAS*\n"
     + "📅 " + $("dh").textContent + " (" + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + ")\n"
@@ -539,13 +466,108 @@ $("bWa").onclick = function() {
     }
   }
 
-  if (count === 0) {
-    alert("Preencha pelo menos uma máquina antes de enviar pelo WhatsApp.");
+  if (count === 0) return null;
+  return encodeURIComponent(header + corpo.trim());
+}
+
+function abrirWhatsAppComTexto(textoCodificado) {
+  window.open("https://api.whatsapp.com/send?text=" + textoCodificado, "_blank");
+}
+
+function salvarNoSheets(btnOrigem, msgOrigem, enviarWhatsApp) {
+  save();
+
+  var textoWa = null;
+  if (enviarWhatsApp) {
+    textoWa = gerarTextoWhatsApp();
+    if (!textoWa) {
+      alert("Preencha pelo menos uma máquina antes de salvar e enviar pelo WhatsApp.");
+      return;
+    }
+  }
+
+  var payload = {
+    dataRef: getDataTurnoRef(),
+    maquinas: data.map(function(m, i) {
+      var mTrim = (m.molde || "").trim();
+      var pTrim = (m.padrao || "").trim();
+      if (mTrim) {
+        catalogoMap[mTrim] = pTrim || catalogoMap[mTrim] || "";
+      }
+      return {
+        nome: nm(i),
+        molde: m.molde,
+        cav: cavFinal(m),
+        padrao: m.padrao,
+        atual: m.atual,
+        ocorr: m.ocorr,
+        ref: m.ref
+      };
+    })
+  };
+  saveCatalogoCache();
+  renderCatalogoDatalist();
+
+  if (enviarWhatsApp && textoWa) {
+    abrirWhatsAppComTexto(textoWa);
+  }
+
+  if (!SCRIPT_URL || SCRIPT_URL.includes("COLE_AQUI")) {
+    showTopToast("✅ Salvo localmente", false);
     return;
   }
 
-  var textoFinal = encodeURIComponent(header + corpo.trim());
-  window.open("https://api.whatsapp.com/send?text=" + textoFinal, "_blank");
+  var textoOriginal = btnOrigem.textContent;
+  btnOrigem.disabled = true;
+  btnOrigem.textContent = "⏳ Salvando...";
+  if (msgOrigem) msgOrigem.textContent = "Salvando localmente e enviando para o Google Sheets...";
+
+  fetch(SCRIPT_URL, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  })
+  .then(function(res) { return res.json(); })
+  .then(function(res) {
+    if (res.status === "sucesso") {
+      btnOrigem.textContent = enviarWhatsApp ? "✅ Salvo e enviado!" : "✅ Tudo salvo!";
+      var info = res.gravados + " máquina(s) salva(s) em " + turno + ".";
+      if (msgOrigem) msgOrigem.textContent = info;
+      $("edStatusMsg").textContent = info;
+      $("statusMsg").textContent = info;
+      showTopToast("✅ Salvo com sucesso (" + res.gravados + ")", false);
+      carregarBancoMoldes();
+      setTimeout(function() {
+        btnOrigem.disabled = false;
+        btnOrigem.textContent = textoOriginal;
+      }, 3000);
+    } else {
+      throw new Error(res.mensagem);
+    }
+  })
+  .catch(function() {
+    btnOrigem.disabled = false;
+    btnOrigem.textContent = textoOriginal;
+    if (msgOrigem) msgOrigem.textContent = "Salvo no aparelho; sincronização pendente.";
+    $("edStatusMsg").textContent = "Salvo no aparelho; sincronização pendente.";
+    showTopToast("⚠️ Salvo local (offline)", true);
+  });
+}
+
+$("bSaveAll").onclick = function() {
+  salvarNoSheets(this, $("edStatusMsg"), true);
+};
+
+$("bSheets").onclick = function() {
+  salvarNoSheets(this, $("statusMsg"), false);
+};
+
+$("bWa").onclick = function() {
+  var textoWa = gerarTextoWhatsApp();
+  if (!textoWa) {
+    alert("Preencha pelo menos uma máquina antes de enviar pelo WhatsApp.");
+    return;
+  }
+  abrirWhatsAppComTexto(textoWa);
 };
 
 $("bPrint").onclick = function() {
